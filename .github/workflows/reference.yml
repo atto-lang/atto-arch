@@ -12,3 +12,4 @@ jobs:
       - run: node test/ir.test.mjs
       - run: node test/architecture.test.mjs
       - run: node test/common-graph-projection.test.mjs
+      - run: node test/architecture-v2.test.mjs
