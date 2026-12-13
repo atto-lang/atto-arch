@@ -4,6 +4,7 @@ const a={version:1,architecture_id:'Commerce.Empty',graph:g};
 let n=0;const check=(ok,msg)=>{if(!ok)throw Error(msg);n++};
 const reject=x=>{let failed=false;try{normalize_architecture(x)}catch{failed=true}check(failed,'invalid envelope accepted')};
 const digest=architecture_fingerprint(a);
+check(digest==='dc7081a239a2c04e163534f223586bade15f1032b788fdb3f79470150b0b7cdf','cross-language golden digest');
 check(canonical_architecture_bytes(a).toString('utf8')==='{"version":1,"architecture_id":"Commerce.Empty","graph":{"version":1,"complete":true,"components":[],"edges":[]}}','canonical bytes');
 check(architecture_fingerprint(normalize_architecture(a))===digest,'normalization idempotence');
 check(architecture_fingerprint({graph:g,architecture_id:a.architecture_id,version:1})===digest,'property permutation');
