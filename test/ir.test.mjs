@@ -17,6 +17,12 @@ function test_ir(normalize) {
  reject({...base,edges:[{from:"A",to:"C",kind:"build"}]});
  reject({...base,edges:[{from:"A",to:"B",kind:"unknown"}]});
  reject({...base,edges:[base.edges[0],base.edges[0]]});
+ reject({...base,components:[component("A\n")]});
+ reject({...base,components:[{...component("A"),state:a+"\n"}]});
+ reject({...base,components:new Array(2)});
+ reject({...base,edges:new Array(2)});
+ reject({...base,components:Object.assign([component("A"),component("B")],{extra:true})});
+ reject({...base,edges:Object.assign([...base.edges],{extra:true})});
  return count;
 }
 console.log('IR checks passed:', test_ir(normalize_ir));
