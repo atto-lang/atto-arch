@@ -11,3 +11,4 @@ jobs:
           persist-credentials: false
       - run: node test/ir.test.mjs
       - run: node test/architecture.test.mjs
+      - run: node test/common-graph-projection.test.mjs
