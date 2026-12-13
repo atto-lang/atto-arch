@@ -63,6 +63,31 @@ impl Graph {
     pub fn nodes(&self) -> &[String] { &self.nodes }
     pub fn edges(&self) -> &[Edge] { &self.edges }
     pub fn extraction(&self) -> Extraction { self.extraction }
+
+    /// Proposed canonical v1 identity bytes (not a decoder or signature).
+    /// Counts and endpoints are u32 big-endian; identifiers use u16
+    /// byte lengths. All conversions fit the constructor's bounded limits.
+    pub fn canonical_bytes(&self) -> Vec<u8> {
+        fn id(out: &mut Vec<u8>, value: &str) {
+            out.extend_from_slice(&(value.len() as u16).to_be_bytes());
+            out.extend_from_slice(value.as_bytes());
+        }
+        let mut out = b"ATTO-ARCH\0\x01".to_vec();
+        out.push(match self.extraction {
+            Extraction::Complete => 0, Extraction::Incomplete => 1, Extraction::Unknown => 2,
+        });
+        out.extend_from_slice(&(self.nodes.len() as u32).to_be_bytes());
+        for node in &self.nodes { id(&mut out, node); }
+        out.extend_from_slice(&(self.edges.len() as u32).to_be_bytes());
+        for e in &self.edges {
+            out.extend_from_slice(&(e.from as u32).to_be_bytes());
+            out.extend_from_slice(&(e.to as u32).to_be_bytes());
+            out.push(match e.kind { EdgeKind::Data => 0, EdgeKind::Build => 1, EdgeKind::Rollout => 2 });
+            // Empty protocol is unambiguous: DATA identities are nonempty.
+            id(&mut out, e.protocol.as_deref().unwrap_or(""));
+        }
+        out
+    }
 }
 
 #[cfg(test)]
@@ -97,6 +122,24 @@ mod tests {
     #[test] fn incomplete_remains_incomplete() {
         let g = Graph::new(nodes(), vec![], Extraction::Incomplete).unwrap();
         assert_eq!(g.extraction(), Extraction::Incomplete);
+    }
+
+    #[test] fn canonical_identity_golden_and_sensitivity() {
+        let empty = Graph::new(vec![], vec![], Extraction::Complete).unwrap();
+        assert_eq!(empty.canonical_bytes(), b"ATTO-ARCH\0\x01\0\0\0\0\0\0\0\0\0".to_vec());
+        let a = Graph::new(nodes(), vec![data(0, 1), data(1, 0)], Extraction::Complete).unwrap();
+        let b = Graph::new(nodes(), vec![data(1, 0), data(0, 1)], Extraction::Complete).unwrap();
+        assert_eq!(a.canonical_bytes(), b.canonical_bytes());
+        let c = Graph::new(nodes(), vec![data(0, 1), data(1, 0)], Extraction::Unknown).unwrap();
+        assert_ne!(a.canonical_bytes(), c.canonical_bytes());
+        let mut changed = data(0,1); changed.protocol = Some("orders.v2".into());
+        let d = Graph::new(nodes(), vec![changed, data(1,0)], Extraction::Complete).unwrap();
+        assert_ne!(a.canonical_bytes(), d.canonical_bytes());
+        let e = Graph::new(nodes(), vec![data(0,1)], Extraction::Complete).unwrap();
+        assert_ne!(a.canonical_bytes(), e.canonical_bytes());
+        let left = Graph::new(vec!["a".into(), "bc".into()], vec![], Extraction::Complete).unwrap();
+        let right = Graph::new(vec!["ab".into(), "c".into()], vec![], Extraction::Complete).unwrap();
+        assert_ne!(left.canonical_bytes(), right.canonical_bytes());
     }
     #[test] fn limits() {
         assert_eq!(Graph::new(vec!["x".into(); MAX_NODES + 1], vec![], Extraction::Complete), Err(GraphError::Limit));
